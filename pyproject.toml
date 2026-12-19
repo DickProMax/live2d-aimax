@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "live2d-aimax"
+version = "0.2.0"
+description = "Live2D layer, motion and mesh checks with a local Cubism MCP server"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "Pillow>=10.4",
+    "mcp>=1.20,<2",
+    "anyio>=4",
+    "pydantic>=2.8",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.2"]
+
+[project.scripts]
+aimax-cubism = "cubism_private.server:main"
+
+[tool.setuptools]
+packages = ["cubism_private", "layer_acceptance"]
+py-modules = ["motion_acceptance", "pose_response", "occlusion_plan", "cell_review"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
