@@ -27,6 +27,20 @@ uv pip install -e ".[dev]"
 
 先执行 `cubism_status`，用 `cubism_launch` 打开工作区的 CMO3，确认 `cubism_inspect_model` 返回 `managed: true`。选定网格后调用 `cubism_read_mesh`，使用返回的标识和快照执行 `cubism_bind_axis` 或 `cubism_write_keyform`。每次修改后重新读网格，调用 `cubism_preview` 检查姿态，再用 `cubism_save` 保存到 `mcp-edits` 工作副本。PSD 首次导入需要在编辑器中另存为 CMO3。
 
+## 接入 Live2D Link
+
+在 Link 中用设计稿和三视图创建任务并构建分层项目。导入前运行第一条命令核验 PSD、图层 PNG、网格边界、三角形方向、长宽比和文件摘要。第二条命令使用真实的 `cubism_inspect_model` 快照比对网格名并导出极值姿态。
+
+```powershell
+$manifest = 'D:\AIwork\aimax_projects\Role\project\project.json'
+python -m cubism_private.project $manifest
+python -m cubism_private.project $manifest --model inspect.json --poses poses.json
+```
+
+也可在 MCP 中调用 `cubism_check_project`，将 `manifest` 设为受管目录内的项目清单。首次将返回的 PSD 导入并另存 CMO3 到该清单的同级目录。用受管会话打开 CMO3 后，设 `compare_active=true` 可读取当前网格、参数覆盖和计划检查的姿态数。重名、缺失、多余网格及非受管模型均会阻止匹配就绪。匹配仅确认名称和标识，写入前还须重新读取实际网格的拓扑和快照。
+
+复核每个姿态前先还原 `defaults`，再应用该姿态的 `parameters`。检查头部 XYZ 组合、转头时眼口动作、双臂交替、髋腿重心和衣摆跟随。结合实机渲染、几何报告和 VTube Studio 试播判断成品质量。
+
 ## 本地检查
 
 各检查器输出 JSON。退出码 0 表示通过，1 表示发现问题或仍有未判定项，2 表示参数错误或输入无效。图层检查把清单和文件错误归入退出码 1。

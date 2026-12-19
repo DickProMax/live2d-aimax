@@ -58,8 +58,10 @@ def test_stdio_discovery_and_read_only_call(tmp_path):
             assert set(tools) == {
                 "cubism_status", "cubism_launch", "cubism_inspect_model", "cubism_read_mesh",
                 "cubism_bind_axis", "cubism_write_keyform", "cubism_preview", "cubism_save",
+                "cubism_check_project",
             }
             assert tools["cubism_preview"].annotations.readOnlyHint
+            assert tools["cubism_check_project"].annotations.readOnlyHint
             assert not tools["cubism_bind_axis"].annotations.readOnlyHint
             status = await client.call_tool("cubism_status", {})
             assert not status.isError
@@ -70,6 +72,30 @@ def test_stdio_discovery_and_read_only_call(tmp_path):
             assert bad.isError
 
     asyncio.run(asyncio.wait_for(run(), timeout=45))
+
+
+def test_project_inspection_flags_a_different_source_directory(tmp_path, monkeypatch):
+    editor = PrivateCubism()
+    manifest = tmp_path / "project.json"
+    monkeypatch.setattr(editor, "_file", lambda path: manifest)
+    monkeypatch.setattr("cubism_private.project.load_project", lambda path: {
+        "psd": "avatar.psd", "width": 100, "height": 200, "warnings": [],
+        "layers": [{"name": "Coat", "groups": [], "visible": True, "mesh": "meshes/0001.json",
+                    "stats": {"triangles": 3}}],
+    })
+    active = {"documentId": "doc", "modelId": "model", "kind": "MODEL"}
+    model = {"state": {"project": {"documents": [active]}, "activeDocument": active,
+                       "authoringState": active}, "managed": True,
+             "meshes": [{"id": "real-mesh-id", "name": "Coat"}], "parameters": []}
+    inspect = Mock(return_value=model)
+    monkeypatch.setattr(editor, "inspect_model", inspect)
+    assert editor.check_project(str(manifest))["triangles"] == 3
+    inspect.assert_not_called()
+    editor.source = tmp_path / "other" / "different.cmo3"
+    assert editor.check_project(str(manifest), True)["match"]["ready"] is False
+    editor.source = tmp_path / "coat.cmo3"
+    match = editor.check_project(str(manifest), True)["match"]
+    assert match["ready"] and match["matched"][0]["mesh_id"] == "real-mesh-id"
 
 
 def test_preview_sends_native_image_block(monkeypatch):

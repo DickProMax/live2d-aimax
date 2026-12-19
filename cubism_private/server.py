@@ -59,6 +59,11 @@ def make_server(editor: "PrivateCubism") -> FastMCP:
         return await call(editor.inspect_model)
 
     @server.tool(annotations=READ)
+    async def cubism_check_project(manifest: Identifier, compare_active: bool = False) -> dict[str, Any]:
+        """Verify a Link project.json and optionally match layers to the current managed model."""
+        return await call(editor.check_project, manifest, compare_active)
+
+    @server.tool(annotations=READ)
     async def cubism_read_mesh(
         document_id: Identifier,
         model_id: Identifier,

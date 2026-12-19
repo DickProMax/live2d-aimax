@@ -259,6 +259,8 @@ class PrivateCubism:
             result = {"state": state, "managed": owned, "meshes": [], "parameters": []}
             if active.get("modelId"):
                 hierarchy = br.resource("turboism://active/model/hierarchy")
+                if hierarchy.get("ok") is not True or hierarchy.get("availability") != "AVAILABLE":
+                    raise ValueError("Cubism model hierarchy unavailable. Inspect again.")
                 nodes = [hierarchy.get("root") or {}]
                 while nodes:
                     node = nodes.pop()
@@ -266,7 +268,41 @@ class PrivateCubism:
                         result["meshes"].append({"id": node.get("id"), "name": node.get("name")})
                     nodes.extend(reversed(node.get("children") or []))
                 result["parameters"] = br.resource("turboism://active/model/parameters")["parameters"]
+                after, still_owned = self._observe(br)
+                if (after.get("activeDocument") != active or owned != still_owned
+                        or after.get("authoringState") != state.get("authoringState")):
+                    raise ValueError("Model changed while reading the hierarchy. Inspect again.")
             return result
+
+    def check_project(self, manifest: str, compare_active: bool = False):
+        """Verify the bundle and optionally compare with one live editor snapshot."""
+        from .matching import match_layers
+        from .poses import pose_matrix
+        from .project import load_project
+
+        path = self._file(manifest)
+        if path.name != "project.json":
+            raise ValueError("Select the Link project.json in your managed workspace.")
+        project = load_project(path)
+        layers = project["layers"]
+        report = {
+            "psd": str(path.parent / project["psd"]),
+            "width": project["width"], "height": project["height"],
+            "layers": len(layers), "warnings": project["warnings"],
+            "triangles": sum(layer["stats"]["triangles"] for layer in layers),
+        }
+        if compare_active:
+            with self._lock:
+                model = self.inspect_model()
+                match = match_layers(layers, model)
+                if not self.source or self.source.parent != path.parent:
+                    match["issues"].append("different_project_directory")
+                    match["ready"] = False
+                poses = pose_matrix(model["parameters"])
+                report.update(match=match, poseCount=len(poses["poses"]),
+                              missingParameters=poses["missing"],
+                              missingOptional=poses["missing_optional"])
+        return report
 
     @staticmethod
     def _mesh(br, doc, model, mesh, offset=0, limit=128, snapshot=None):
